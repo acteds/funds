@@ -523,7 +523,7 @@ export default {
             this.showGains = res.showGains ? res.showGains : false;
           }
 
-          if (res.holiday) {
+          if (res.holiday && res.holiday.data && res.holiday.data["2027"]) {
             this.holiday = res.holiday;
             console.log(this.holiday);
           } else {
@@ -598,7 +598,7 @@ export default {
     },
     getHoliday() {
       this.disabled = true;
-      let url = "https://x2rr.github.io/funds/holiday.json";
+      let url = chrome.runtime.getURL("holiday.json");
       this.$axios.get(url).then((res) => {
         let holiday = res.data || {};
         chrome.storage.sync.get("holiday", (stored) => {

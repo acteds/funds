@@ -83,6 +83,10 @@ const config = {
         ignore: ['icon.xcf']
       },
       {
+        from: __dirname + '/holiday.json',
+        to: 'holiday.json'
+      },
+      {
         from: 'popup/popup.html',
         to: 'popup/popup.html',
         transform: transformHtml

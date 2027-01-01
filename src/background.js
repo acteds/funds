@@ -20,7 +20,7 @@ var getGuid = () => {
   });
 }
 var getHoliday = () => {
-  let url = "http://x2rr.github.io/funds/holiday.json";
+  let url = chrome.runtime.getURL("holiday.json");
   return axios.get(url);
 };
 var checkHoliday = date => {
@@ -380,7 +380,7 @@ var getData = () => {
         userId: userId,
       });
     }
-    if (res.holiday) {
+    if (res.holiday && res.holiday.data && res.holiday.data["2027"]) {
       holiday = res.holiday;
       runStart(RealtimeFundcode, RealtimeIndcode);
     } else {
