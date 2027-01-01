@@ -347,14 +347,33 @@ export default {
         type: "success",
         center: true,
       });
-      let fundlist = this.fundListM.map((val) => val.code).join(",");
-      let url =
-        "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNFInfo?pageIndex=1&pageSize=200&plat=Android&appType=ttjj&product=EFund&Version=1&deviceid=" +
-        this.userId +
-        "&Fcodes=" +
-        fundlist;
-      this.$axios
-        .get(url)
+      Promise.allSettled(
+        this.fundListM.map((item) =>
+          this.$axios.get(
+            "https://fundmobapi.eastmoney.com/FundMApi/FundBaseTypeInformation.ashx?FCODE=" +
+              item.code +
+              "&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0"
+          )
+        )
+      )
+        .then((results) => {
+          let Datas = results
+            .filter(
+              (result) =>
+                result.status === "fulfilled" &&
+                result.value.data &&
+                result.value.data.Datas &&
+                result.value.data.Datas.FCODE
+            )
+            .map((result) => {
+              let val = result.value.data.Datas;
+              return {
+                FCODE: val.FCODE,
+                SHORTNAME: val.SHORTNAME,
+              };
+            });
+          return { data: { Datas } };
+        })
         .then((res) => {
           let data = res.data.Datas;
           this.dataList = [];
@@ -367,6 +386,9 @@ export default {
             };
 
             let slt = this.fundListM.filter((item) => item.code == data.code);
+            if (!slt.length) {
+              return;
+            }
             data.num = slt[0].num;
             data.cost = slt[0].cost;
 
@@ -578,19 +600,36 @@ export default {
       this.disabled = true;
       let url = "https://x2rr.github.io/funds/holiday.json";
       this.$axios.get(url).then((res) => {
-        chrome.storage.sync.set(
-          {
-            holiday: res.data,
-          },
-          () => {
-            this.holiday = res.data;
-            chrome.runtime.sendMessage({
-              type: "refreshHoliday",
-              data: res.data,
-            });
-            this.disabled = false;
+        let holiday = res.data || {};
+        chrome.storage.sync.get("holiday", (stored) => {
+          let localHoliday = stored && stored.holiday;
+          if (
+            localHoliday &&
+            localHoliday.data &&
+            localHoliday.data["2027"] &&
+            (!holiday.data || !holiday.data["2027"])
+          ) {
+            holiday.data = holiday.data || {};
+            holiday.data["2027"] = localHoliday.data["2027"];
+            if (!holiday.version || holiday.version === "2.6") {
+              holiday.version = "2.7";
+            }
+            holiday.lastDate = "2027-10-09";
           }
-        );
+          chrome.storage.sync.set(
+            {
+              holiday,
+            },
+            () => {
+              this.holiday = holiday;
+              chrome.runtime.sendMessage({
+                type: "refreshHoliday",
+                data: holiday,
+              });
+              this.disabled = false;
+            }
+          );
+        });
       });
     },
     openHoliday() {

@@ -1025,14 +1025,47 @@ export default {
       });
     },
     getData(type) {
-      let fundlist = this.fundListM.map((val) => val.code).join(",");
-      let url =
-        "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNFInfo?pageIndex=1&pageSize=200&plat=Android&appType=ttjj&product=EFund&Version=1&deviceid=" +
-        this.userId +
-        "&Fcodes=" +
-        fundlist;
-      this.$axios
-        .get(url)
+      let fundCodes = this.fundListM.map((val) => val.code);
+      if (!fundCodes.length) {
+        this.loadingList = false;
+        this.dataList = [];
+        this.dataListDft = [];
+        return;
+      }
+      Promise.allSettled(
+        fundCodes.map((code) =>
+          this.$axios.get(
+            "https://fundmobapi.eastmoney.com/FundMApi/FundBaseTypeInformation.ashx?FCODE=" +
+              code +
+              "&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0"
+          )
+        )
+      )
+        .then((results) => {
+          let Datas = results
+            .filter(
+              (result) =>
+                result.status === "fulfilled" &&
+                result.value.data &&
+                result.value.data.Datas &&
+                result.value.data.Datas.FCODE
+            )
+            .map((result) => {
+              let val = result.value.data.Datas;
+              let navChgRate = isNaN(val.RZDF) ? 0 : val.RZDF;
+              return {
+                FCODE: val.FCODE,
+                SHORTNAME: val.SHORTNAME,
+                PDATE: val.FSRQ,
+                NAV: val.DWJZ,
+                GSZ: val.DWJZ,
+                GSZZL: navChgRate,
+                NAVCHGRT: navChgRate,
+                GZTIME: val.FSRQ,
+              };
+            });
+          return { data: { Datas } };
+        })
         .then((res) => {
           this.loadingList = false;
           let data = res.data.Datas;
@@ -1058,6 +1091,9 @@ export default {
             let slt = this.fundListM.filter(
               (item) => item.code == data.fundcode
             );
+            if (!slt.length) {
+              return;
+            }
             data.num = slt[0].num;
             data.cost = slt[0].cost;
             data.amount = this.calculateMoney(data);

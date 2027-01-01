@@ -152,18 +152,49 @@ var setBadge = (fundcode, Realtime, type) => {
       });
     });
   } else {
-    if (type == 1) {
-      fundStr = fundcode;
-    } else {
-      fundStr = fundListM.map((val) => val.code).join(",");
+    let fundCodes =
+      type == 1 ? [fundcode] : fundListM.map((val) => val.code);
+    if (!fundCodes.length) {
+      return;
     }
-
-    let url =
-      "https://fundmobapi.eastmoney.com/FundMNewApi/FundMNFInfo?pageIndex=1&pageSize=200&plat=Android&appType=ttjj&product=EFund&Version=1&deviceid=" + userId + "&Fcodes=" +
-      fundStr;
-    axios
-      .get(url)
+    Promise.allSettled(
+      fundCodes.map((code) =>
+        axios.get(
+          "https://fundmobapi.eastmoney.com/FundMApi/FundBaseTypeInformation.ashx?FCODE=" +
+            code +
+            "&deviceid=Wap&plat=Wap&product=EFund&version=2.0.0"
+        )
+      )
+    )
+      .then((results) => {
+        let Datas = results
+          .filter(
+            (result) =>
+              result.status === "fulfilled" &&
+              result.value.data &&
+              result.value.data.Datas &&
+              result.value.data.Datas.FCODE
+          )
+          .map((result) => {
+            let val = result.value.data.Datas;
+            let navChgRate = isNaN(val.RZDF) ? 0 : val.RZDF;
+            return {
+              FCODE: val.FCODE,
+              SHORTNAME: val.SHORTNAME,
+              PDATE: val.FSRQ,
+              NAV: val.DWJZ,
+              GSZ: val.DWJZ,
+              GSZZL: navChgRate,
+              NAVCHGRT: navChgRate,
+              GZTIME: val.FSRQ,
+            };
+          });
+        return { data: { Datas } };
+      })
       .then((res) => {
+        if (!res.data.Datas.length) {
+          return;
+        }
         let allAmount = 0;
         let allGains = 0;
         let textStr = null;
@@ -224,6 +255,9 @@ var setBadge = (fundcode, Realtime, type) => {
             let slt = fundListM.filter(
               (item) => item.code == val.FCODE
             );
+            if (!slt.length) {
+              return;
+            }
             let num = slt[0].num ? slt[0].num : 0;
             let NAV = isNaN(val.NAV) ? null : val.NAV;
             allAmount += NAV * num;
